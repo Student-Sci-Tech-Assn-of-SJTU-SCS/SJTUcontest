@@ -95,8 +95,8 @@ export default function User() {
       return;
     }
 
+    const controller = new AbortController();
     const fetchUserTeams = async () => {
-      const controller = new AbortController();
       setLoading(true);
 
       try {
@@ -104,11 +104,10 @@ export default function User() {
           signal: controller.signal,
         });
 
+        if (controller.signal.aborted) return;
         if (res.success) {
           setUserTeams(res.data.teams || []);
-          // console.log(userTeams);
           setPageCount(res.data.total_pages);
-          // console.log(pageCount);
         } else {
           showMessage(
             `获取用户队伍失败：${res.message || "未知错误。"}`,
@@ -119,14 +118,13 @@ export default function User() {
         if (axios.isCancel(err)) return;
         showMessage(`网络错误，请稍后再试：${err}`, "error");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
-
-      return () => controller.abort();
     };
 
     fetchUserTeams();
-  }, [userIdentity]);
+    return () => controller.abort();
+  }, [userIdentity, pageIndex]);
 
   const handleSave = async () => {
     const { confirmed, reason } = await confirm({
