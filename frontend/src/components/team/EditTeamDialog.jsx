@@ -68,10 +68,8 @@ const EditTeamDialog = ({
 
   const validate = () => {
     if (!values.name?.trim()) return "请填写队伍名称";
-    if (
-      !values.recruitment_deadline ||
-      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(values.recruitment_deadline)
-    )
+    if (!values.recruitment_deadline) return "请选择招募截止日期";
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(values.recruitment_deadline))
       return "招募截止日期格式错误";
     if (
       !values.expected_members ||
@@ -83,6 +81,12 @@ const EditTeamDialog = ({
   };
 
   const handleConfirm = async () => {
+    const validationError = validate();
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
     const isCreate = confirmText === "创建";
 
     const { confirmed } = await confirm({
@@ -100,11 +104,6 @@ const EditTeamDialog = ({
     }
     // console.log("用户确认保存");
 
-    const v = validate();
-    if (v) {
-      setError(v);
-      return;
-    }
     try {
       setSubmitting(true);
       setError("");

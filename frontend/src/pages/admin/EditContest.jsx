@@ -21,6 +21,7 @@ import {
 } from "@mui/icons-material";
 import { useParams } from "react-router-dom";
 import axios from "axios";
+import dayjs from "dayjs";
 import { contestAPI } from "../../services/ContestServices";
 import showMessage from "../../utils/message";
 import ContestAttachmentManager from "../../components/contest/ContestAttachmentManager";
@@ -68,6 +69,9 @@ const MONTHS = [
   { value: 12, label: "12月" },
 ];
 
+const toLocalDateTime = (value) =>
+  value ? dayjs(value).format("YYYY-MM-DDTHH:mm") : "";
+
 const ContestEdit = () => {
   const { contest_id } = useParams();
   const [formData, setFormData] = useState({
@@ -105,19 +109,7 @@ const ContestEdit = () => {
         if (res.success) {
           const { attachments: fetchedAttachments = [], ...contestData } =
             res.data;
-          setFormData({
-            ...contestData,
-            registration_start: contestData.registration_start
-              ? new Date(contestData.registration_start)
-                  .toISOString()
-                  .slice(0, 16)
-              : "",
-            registration_end: contestData.registration_end
-              ? new Date(contestData.registration_end)
-                  .toISOString()
-                  .slice(0, 16)
-              : "",
-          });
+          setFormData(contestData);
           setAttachments(fetchedAttachments);
           setLogoPreview(contestData.logo || "");
         } else {
@@ -136,6 +128,15 @@ const ContestEdit = () => {
 
   const handleInputChange = (field) => (event) => {
     setFormData({ ...formData, [field]: event.target.value });
+  };
+
+  // 未编辑的时间保留接口原值，避免只改简介时丢失秒数或偏移时区。
+  const handleDateChange = (field) => (event) => {
+    const value = event.target.value;
+    setFormData({
+      ...formData,
+      [field]: value ? new Date(value).toISOString() : null,
+    });
   };
 
   const handleMultiSelectChange = (field) => (event) => {
@@ -220,17 +221,7 @@ const ContestEdit = () => {
     setLoading(true);
 
     try {
-      const submitData = {
-        ...formData,
-        registration_start: formData.registration_start
-          ? new Date(formData.registration_start).toISOString()
-          : null,
-        registration_end: formData.registration_end
-          ? new Date(formData.registration_end).toISOString()
-          : null,
-      };
-
-      const res = await contestAPI.updateContest(contest_id, submitData, {
+      const res = await contestAPI.updateContest(contest_id, formData, {
         signal: controller.signal,
       });
 
@@ -480,8 +471,8 @@ const ContestEdit = () => {
                 fullWidth
                 label="报名开始时间"
                 type="datetime-local"
-                value={formData.registration_start}
-                onChange={handleInputChange("registration_start")}
+                value={toLocalDateTime(formData.registration_start)}
+                onChange={handleDateChange("registration_start")}
                 InputLabelProps={{ shrink: true }}
               />
 
@@ -489,8 +480,8 @@ const ContestEdit = () => {
                 fullWidth
                 label="报名结束时间"
                 type="datetime-local"
-                value={formData.registration_end}
-                onChange={handleInputChange("registration_end")}
+                value={toLocalDateTime(formData.registration_end)}
+                onChange={handleDateChange("registration_end")}
                 InputLabelProps={{ shrink: true }}
               />
 
