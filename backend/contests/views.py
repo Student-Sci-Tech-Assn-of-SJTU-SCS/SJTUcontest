@@ -297,11 +297,16 @@ def get_match_teams(request, match_id):
         if not serializer.is_valid():
             return ApiResponse.error(message="Invalid data", data=serializer.errors)
 
-        # 获取比赛的所有队伍
+        # 在本比赛正在招募的队伍中搜索，先筛选再分页。
         teams = contest.teams.filter(
             recruitment_deadline__gt=timezone.now(),
             existing_members__lt=F("expected_members"),
         ).order_by("-updated_at")
+        team_name = serializer.validated_data.get("team_name")
+        if team_name:
+            teams = teams.filter(
+                Q(name__icontains=team_name) | Q(introduction__icontains=team_name)
+            )
 
         page_index = serializer.validated_data["page_index"]
         page_size = serializer.validated_data["page_size"]

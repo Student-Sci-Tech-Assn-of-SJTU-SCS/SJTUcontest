@@ -17,6 +17,7 @@ export const teamAPI = {
     match_id,
     page_index,
     page_size,
+    team_name = "",
     config,
   ) => {
     const response = await api.post(
@@ -24,6 +25,7 @@ export const teamAPI = {
       {
         page_index,
         page_size,
+        team_name,
       },
       config,
     );

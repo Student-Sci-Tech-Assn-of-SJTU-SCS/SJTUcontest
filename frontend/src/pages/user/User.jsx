@@ -37,6 +37,8 @@ export default function User() {
   const [userTeams, setUserTeams] = useState([]);
   const [pageIndex, setPageIndex] = useState(1);
   const [pageCount, setPageCount] = useState(0);
+  const [teamsLoading, setTeamsLoading] = useState(false);
+  const [retry, setRetry] = useState(0);
   const pageSize = 3;
 
   const [loading, setLoading] = useState(false);
@@ -92,41 +94,44 @@ export default function User() {
   useEffect(() => {
     if (userIdentity !== "me") {
       setUserTeams([]);
+      setPageIndex(1);
+      setPageCount(0);
       return;
     }
 
+    const controller = new AbortController();
     const fetchUserTeams = async () => {
-      const controller = new AbortController();
-      setLoading(true);
+      setTeamsLoading(true);
 
       try {
         const res = await userAPI.getUserTeams(pageIndex, pageSize, {
           signal: controller.signal,
         });
 
-        if (res.success) {
-          setUserTeams(res.data.teams || []);
-          // console.log(userTeams);
-          setPageCount(res.data.total_pages);
-          // console.log(pageCount);
-        } else {
-          showMessage(
-            `获取用户队伍失败：${res.message || "未知错误。"}`,
-            "error",
-          );
-        }
+        if (controller.signal.aborted) return;
+        if (!res.success) throw new Error(res.message);
+        setUserTeams(res.data.teams || []);
+        setPageCount(res.data.total_pages);
       } catch (err) {
-        if (axios.isCancel(err)) return;
-        showMessage(`网络错误，请稍后再试：${err}`, "error");
+        if (controller.signal.aborted) return;
+        const lastPage = err.response?.data?.data?.total_pages;
+        if (
+          err.response?.status === 404 &&
+          lastPage >= 1 &&
+          lastPage < pageIndex
+        ) {
+          setPageIndex(lastPage);
+          return;
+        }
+        setUserTeams(null);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setTeamsLoading(false);
       }
-
-      return () => controller.abort();
     };
 
     fetchUserTeams();
-  }, [userIdentity]);
+    return () => controller.abort();
+  }, [userIdentity, pageIndex, retry]);
 
   const handleSave = async () => {
     const { confirmed, reason } = await confirm({
@@ -470,6 +475,7 @@ export default function User() {
                   >
                     我参加的队伍
                   </Typography>
+                  {teamsLoading && <CircularProgress size={18} />}
                   <Tooltip title="仅自己可见" placement="right">
                     <InfoOutline
                       sx={{
@@ -486,7 +492,17 @@ export default function User() {
                   </Tooltip>
                 </Box>
                 <Grid container spacing={3}>
-                  {userTeams.length === 0 ? (
+                  {userTeams === null ? (
+                    <Grid size={12}>
+                      加载队伍失败
+                      <Button
+                        disabled={teamsLoading}
+                        onClick={() => setRetry((n) => n + 1)}
+                      >
+                        重试
+                      </Button>
+                    </Grid>
+                  ) : userTeams.length === 0 ? (
                     <Grid size={{ xs: 12 }}>
                       <Box
                         sx={{
@@ -505,7 +521,7 @@ export default function User() {
                           align="center"
                           sx={{ fontSize: "1.1rem" }}
                         >
-                          没有参加的队伍
+                          {teamsLoading ? "正在加载队伍" : "没有参加的队伍"}
                         </Typography>
                       </Box>
                     </Grid>
@@ -524,6 +540,7 @@ export default function User() {
                   <Pagination
                     count={pageCount}
                     page={pageIndex}
+                    disabled={teamsLoading}
                     onChange={(_, value) => setPageIndex(value)}
                     color="primary"
                     shape="rounded"
