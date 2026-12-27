@@ -33,19 +33,6 @@ import TeamCard from "../../components/team/TeamCard";
 import { getCurrentUser } from "../../utils/auth";
 import showMessage from "../../utils/message";
 
-function getNowDateTimeString() {
-  const now = new Date();
-  const pad = (n) => n.toString().padStart(2, "0");
-
-  const year = now.getFullYear();
-  const month = pad(now.getMonth() + 1);
-  const day = pad(now.getDate());
-  const hours = pad(now.getHours());
-  const minutes = pad(now.getMinutes());
-
-  return `${year}-${month}-${day}T${hours}:${minutes}`;
-}
-
 const Teams = () => {
   const { contest_id } = useParams();
   const theme = useTheme();
@@ -147,7 +134,7 @@ const Teams = () => {
         name: form.name,
         introduction: form.introduction,
         expected_members: Number(form.expected_members),
-        recruitment_deadline: form.recruitment_deadline,
+        recruitment_deadline: new Date(form.recruitment_deadline).toISOString(),
       });
 
       // 兼容两种返回：ApiResponse{data} 或直接对象
@@ -427,21 +414,7 @@ const Teams = () => {
 
       <EditTeamDialog
         open={showCreateForm}
-        initialValues={
-          haveCreatedTeam
-            ? {
-                name: haveCreatedTeam.name,
-                introduction: haveCreatedTeam.introduction,
-                expected_members: haveCreatedTeam.expected_members,
-                recruitment_deadline: haveCreatedTeam.recruitment_deadline,
-              }
-            : {
-                name: "",
-                introduction: "",
-                expected_members: 1,
-                recruitment_deadline: getNowDateTimeString(),
-              }
-        }
+        initialValues={haveCreatedTeam}
         // [ADDED] 自定义标题与确认按钮文案（可选）
         title={haveCreatedTeam ? "编辑已创建的队伍" : "创建新队伍"}
         confirmText={haveCreatedTeam ? "保存修改" : "创建"}
