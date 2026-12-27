@@ -133,7 +133,7 @@ const UserDetail = () => {
         </Button>
       </Box>
 
-      <Grid container spacing={3}>
+      <Grid container spacing={3} sx={{ overflowWrap: "anywhere" }}>
         {/* 基本信息卡片 */}
         <Grid size={{ xs: 12, md: 6 }}>
           <Card>
@@ -228,7 +228,7 @@ const UserDetail = () => {
                   参赛经历
                 </Typography>
                 <Paper variant="outlined" sx={{ p: 2, minHeight: 80 }}>
-                  <Typography variant="body2">
+                  <Typography variant="body2" sx={{ whiteSpace: "pre-line" }}>
                     {userInfo.experience || "暂无参赛经历"}
                   </Typography>
                 </Paper>
@@ -243,7 +243,7 @@ const UserDetail = () => {
                   特长
                 </Typography>
                 <Paper variant="outlined" sx={{ p: 2, minHeight: 80 }}>
-                  <Typography variant="body2">
+                  <Typography variant="body2" sx={{ whiteSpace: "pre-line" }}>
                     {userInfo.advantage || "暂无特长信息"}
                   </Typography>
                 </Paper>
@@ -267,7 +267,7 @@ const UserDetail = () => {
               {userInfo.teams && userInfo.teams.length > 0 ? (
                 <Grid container spacing={2}>
                   {userInfo.teams.map((team) => (
-                    <Grid size={{ xs: 12, sm: 6, md: 4 }} key={team.id}>
+                    <Grid size={{ xs: 12, md: 6, lg: 4 }} key={team.id}>
                       <Paper variant="outlined" sx={{ p: 2 }}>
                         <Typography variant="subtitle1" fontWeight="bold">
                           {team.name}
@@ -275,7 +275,7 @@ const UserDetail = () => {
                         <Typography
                           variant="body2"
                           color="text.secondary"
-                          sx={{ mb: 1 }}
+                          sx={{ mb: 1, whiteSpace: "pre-line" }}
                         >
                           {team.introduction || "暂无介绍"}
                         </Typography>
