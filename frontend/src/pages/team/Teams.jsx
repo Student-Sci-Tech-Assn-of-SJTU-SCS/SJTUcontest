@@ -96,49 +96,63 @@ const Teams = () => {
   };
 
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     const fetchTeams = async () => {
-      const controller = new AbortController();
       setLoading(true);
       setError("");
 
       try {
+        const query = searchQuery.trim();
         let res;
 
-        if (searchQuery.trim()) {
-          res = await teamAPI.searchTeamsByName(
-            searchQuery.trim(),
+        if (contest_id) {
+          res = await teamAPI.getRecruitingTeamsOfContest(
+            contest_id,
             pageIndex,
             pageSize,
+            query,
+            { signal },
           );
+        } else if (query) {
+          res = await teamAPI.searchTeamsByName(query, pageIndex, pageSize, {
+            signal,
+          });
         } else {
-          res = contest_id
-            ? await teamAPI.getRecruitingTeamsOfContest(
-                contest_id,
-                pageIndex,
-                pageSize,
-              )
-            : await teamAPI.getRecruitingTeams(pageIndex, pageSize);
+          res = await teamAPI.getRecruitingTeams(pageIndex, pageSize, {
+            signal,
+          });
         }
 
+        if (signal.aborted) return;
         if (res.success) {
           setTeams(res.data.teams || []);
           setPageCount(res.data.total_pages);
         } else {
-          showMessage(`获取比赛列表失败`, "error");
+          showMessage("获取队伍列表失败", "error");
           setError(res.message || "获取队伍列表失败");
         }
       } catch (err) {
-        if (axios.isCancel(err)) return;
+        if (signal.aborted) return;
+        // 窗口变宽时每页数量会增加，原来的页码可能已经超出范围。
+        const lastPage = err.response?.data?.data?.total_pages;
+        if (
+          err.response?.status === 404 &&
+          lastPage >= 1 &&
+          lastPage < pageIndex
+        ) {
+          setPageIndex(lastPage);
+          return;
+        }
         showMessage(`获取队伍列表失败：网络错误`, "error");
         setError("网络错误，请稍后重试");
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
-
-      return () => controller.abort();
     };
 
     fetchTeams();
+    return () => controller.abort();
   }, [contest_id, pageIndex, pageSize, searchQuery]);
   const handleCreateTeam = async (form) => {
     try {
@@ -267,7 +281,8 @@ const Teams = () => {
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             onKeyPress={handleKeyPress}
-            placeholder="请输入队伍名称"
+            placeholder="请输入队伍名称或简介"
+            slotProps={{ htmlInput: { maxLength: 50 } }}
             sx={{
               width: 200,
               "& .MuiOutlinedInput-root": {
@@ -276,6 +291,7 @@ const Teams = () => {
             }}
           />
           <IconButton
+            aria-label="搜索"
             color="primary"
             onClick={handleSearch}
             sx={{
@@ -359,7 +375,9 @@ const Teams = () => {
                       ...createFadeInAnim({ name: "fadeIn" }),
                     }}
                   >
-                    当前没有正在招募的队伍
+                    {searchQuery.trim()
+                      ? "没有找到匹配的队伍"
+                      : "当前没有正在招募的队伍"}
                   </Typography>
                 </Box>
               </Grid>

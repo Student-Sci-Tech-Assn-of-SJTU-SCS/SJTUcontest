@@ -118,6 +118,7 @@ class ContestCreateRequestSerializer(serializers.ModelSerializer):
 class ContestTeamsRequestSerializer(serializers.Serializer):
     page_index = serializers.IntegerField(min_value=1, required=True)
     page_size = serializers.IntegerField(min_value=1, max_value=100, required=True)
+    team_name = serializers.CharField(max_length=50, required=False, allow_blank=True)
 
 
 class ContestRegistrationTeamsOptionsSerializer(serializers.Serializer):

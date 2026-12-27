@@ -343,6 +343,47 @@ class ContestAPITestCase(TestCase):
             json_data["data"]["teams"][0]["name"], self.recruiting_team.name
         )
 
+    def test_search_match_teams_filters_before_pagination(self):
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.user_access_token}")
+        url = reverse("get_match_teams", args=[self.contest1.id])
+        deadline = timezone.now() + timedelta(days=1)
+        # Pioneers 和满员队伍的简介均包含 team。
+        for contest, name, end in [
+            (self.contest1, "Team Alpha", deadline),
+            (self.contest1, "Other", deadline),
+            (self.contest1, "Team Expired", timezone.now() - timedelta(days=1)),
+            (self.contest2, "Team Beta", deadline),
+        ]:
+            Team.objects.create(
+                contest=contest, name=name, expected_members=3, recruitment_deadline=end
+            )
+
+        names = []
+        for page in (1, 2):
+            response = self.client.post(
+                url,
+                {"page_index": page, "page_size": 1, "team_name": "  TEAM  "},
+                format="json",
+            )
+            self.assertEqual(response.status_code, 200)
+            data = response.json()["data"]
+            self.assertEqual(data["total_pages"], 2)
+            names.append(data["teams"][0]["name"])
+        self.assertCountEqual(names, ["Team Alpha", self.recruiting_team.name])
+
+    def test_match_team_search_blank_and_no_results(self):
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.user_access_token}")
+        url = reverse("get_match_teams", args=[self.contest1.id])
+        for query, expected_count in [("  ", 1), ("No match", 0)]:
+            with self.subTest(query=query):
+                response = self.client.post(
+                    url,
+                    {"page_index": 1, "page_size": 10, "team_name": query},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["data"]["team_num"], expected_count)
+
     def test_get_match_teams_unauthorized(self):
         self.client.credentials()
         data = {"page_index": 1, "page_size": 10}
