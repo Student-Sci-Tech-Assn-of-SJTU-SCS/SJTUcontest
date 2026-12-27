@@ -96,6 +96,7 @@ def get_matches(request):
         # 构建响应数据并使用响应序列化器
         response_data = {
             "total_pages": paginator.num_pages,
+            "total_matches": paginator.count,
             "page_index": page_index,
             "match_num": len(matches_serializer.data),
             "matches": matches_serializer.data,

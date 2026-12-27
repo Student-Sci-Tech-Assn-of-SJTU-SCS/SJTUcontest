@@ -128,6 +128,15 @@ class ContestAPITestCase(TestCase):
         json_data = response.json()
         self.assertEqual(json_data["data"]["match_num"], 2)
 
+    def test_get_matches_reports_total_before_pagination(self):
+        response = self.client.post(
+            "/api/matches/", {"page_index": 2, "page_size": 1}, format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()["data"]
+        self.assertEqual(data["match_num"], 1)
+        self.assertEqual(data["total_matches"], 2)
+
     def test_get_matches_with_filter(self):
         data = {
             "page_index": 1,
@@ -144,6 +153,7 @@ class ContestAPITestCase(TestCase):
         self.assertEqual(response.status_code, 200)
         json_data = response.json()
         self.assertEqual(json_data["data"]["match_num"], 1)
+        self.assertEqual(json_data["data"]["total_matches"], 1)
 
     def test_get_matches_with_invalid_option(self):
         """

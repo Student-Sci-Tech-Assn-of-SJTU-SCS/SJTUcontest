@@ -5,7 +5,7 @@ import {
   Button,
   CircularProgress,
 } from "@mui/material";
-import { DataGrid } from "@mui/x-data-grid";
+import { DataGrid, createRowSelectionManager } from "@mui/x-data-grid";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -20,24 +20,31 @@ const ViewContests = () => {
   const [contests, setContests] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [pageIndex, setPageIndex] = useState(1);
-  const [pageCount, setPageCount] = useState(0);
+  const [totalMatches, setTotalMatches] = useState(0);
+  const [refresh, setRefresh] = useState(0);
 
   const navigate = useNavigate();
   const pageSize = 10;
 
   // 获取比赛数据
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     const fetchContests = async () => {
-      const controller = new AbortController();
       setLoading(true);
+      setSelectedIds([]);
+      setContests([]);
 
       try {
-        const res = await contestAPI.getContests(pageIndex, pageSize, {
-          signal: controller.signal,
-        });
+        const res = await contestAPI.getContests(
+          pageIndex,
+          pageSize,
+          {},
+          { signal },
+        );
         if (res.success) {
           setContests(res.data.matches || []);
-          setPageCount(res.data.total_pages);
+          setTotalMatches(res.data.total_matches);
         } else {
           showMessage(
             `获取比赛数据失败：${res.message || "未知错误。"}`,
@@ -46,57 +53,74 @@ const ViewContests = () => {
         }
       } catch (err) {
         if (axios.isCancel(err)) return;
+        // 其他管理员可能已删空这一页，按服务端返回的末页重试。
+        const lastPage = err.response?.data?.data?.total_pages;
+        if (
+          err.response?.status === 404 &&
+          lastPage >= 1 &&
+          lastPage < pageIndex
+        ) {
+          setPageIndex(lastPage);
+          return;
+        }
         showMessage("网络错误，请稍后重试。", "error");
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     };
     fetchContests();
-    // console.log(contests);
-  }, [pageIndex, pageSize]);
+    return () => controller.abort();
+  }, [pageIndex, pageSize, refresh]);
+
+  const handleSelectionChange = (model) => {
+    // 表头全选时，MUI 可能用 ids 表示排除项。只提交本页实际勾选的比赛。
+    const selection = createRowSelectionManager(model);
+    setSelectedIds(
+      contests.map(({ id }) => id).filter((id) => selection.has(id)),
+    );
+  };
 
   // 删除所选比赛
   const handleDelete = async () => {
-    if (selectedIds.length === 0) return;
+    if (loading || selectedIds.length === 0) return;
 
-    const { confirmed, reason } = await confirm({
+    const { confirmed } = await confirm({
       title: "确认删除",
-      description: `确定要删除所选的 ${selectedIds.length} 个比赛吗？此操作不可撤销。`,
+      description: `确定要删除本页所选的 ${selectedIds.length} 个比赛吗？此操作不可撤销。`,
       confirmationText: "删除",
       cancellationText: "取消",
     });
 
-    if (!confirmed) {
-      // console.log("管理员取消删除。");
-      return;
-    }
-    // console.log("管理员确认删除。");
+    if (!confirmed) return;
 
-    const controller = new AbortController();
-
-    try {
-      await Promise.all(
-        selectedIds.map((contest_id) => contestAPI.deleteContest(contest_id), {
-          signal: controller.signal,
-        }),
-      );
-      setContests((prev) => prev.filter((m) => !selectedIds.includes(m.id)));
-      setSelectedIds([]);
-
+    setLoading(true);
+    const results = await Promise.allSettled(
+      selectedIds.map((id) => contestAPI.deleteContest(id)),
+    );
+    const deleted = results.filter((r) => r.status === "fulfilled").length;
+    if (deleted === selectedIds.length) {
       showMessage("比赛删除成功！", "success");
-    } catch (err) {
-      if (axios.isCancel(err)) return;
-      showMessage(`删除失败，请稍后再试：${err}`, "error");
+    } else {
+      showMessage(
+        `已删除 ${deleted} 个比赛，${selectedIds.length - deleted} 个删除失败`,
+        "error",
+      );
     }
 
-    return () => controller.abort();
+    // 重新拉取本页以补齐空位。删空末页时回到上一页。
+    const lastPage = Math.max(
+      1,
+      Math.ceil((totalMatches - deleted) / pageSize),
+    );
+    setPageIndex(Math.min(pageIndex, lastPage));
+    setRefresh((value) => value + 1);
   };
 
   const columns = [
     // { field: "id", headerName: "UUID", width: 100 },
-    { field: "name", headerName: "比赛名称", flex: 1 },
+    { field: "name", headerName: "比赛名称", flex: 1, minWidth: 160 },
     { field: "year", headerName: "年份", width: 60 },
-    { field: "description", headerName: "描述", width: 400 },
+    { field: "description", headerName: "描述", flex: 1.5, minWidth: 180 },
     {
       field: "actions",
       headerName: "操作",
@@ -137,7 +161,7 @@ const ViewContests = () => {
   return (
     <Box
       sx={{
-        px: 5,
+        px: { xs: 0, md: 5 },
         py: 5,
         transition: "width 0.5s ease",
       }}
@@ -174,13 +198,12 @@ const ViewContests = () => {
               rows={contests}
               columns={columns}
               checkboxSelection
-              pageSize={pageSize}
-              onRowSelectionModelChange={(model) => {
-                setSelectedIds(Array.from(model.ids));
-              }}
+              rowSelectionModel={{ type: "include", ids: new Set(selectedIds) }}
+              onRowSelectionModelChange={handleSelectionChange}
               paginationMode="server"
-              rowCount={pageCount * pageSize}
-              page={pageIndex - 1}
+              rowCount={totalMatches}
+              paginationModel={{ page: pageIndex - 1, pageSize }}
+              pageSizeOptions={[pageSize]}
               onPaginationModelChange={(model) => {
                 if (model.page !== pageIndex - 1) {
                   setPageIndex(model.page + 1);
@@ -189,12 +212,8 @@ const ViewContests = () => {
               localeText={{
                 footerRowSelected: (count) =>
                   `${count.toLocaleString()} 行已选择`,
-                footerTotalRows: "总行数：",
-                MuiTablePagination: {
-                  labelRowsPerPage: "每页行数：",
-                  labelDisplayedRows: ({ from, to, count }) =>
-                    `${from}–${to} 共 ${count !== -1 ? count : `超过 ${to}`}`,
-                },
+                paginationDisplayedRows: ({ from, to, count }) =>
+                  `${from}–${to} 共 ${count}`,
               }}
             />
           </div>
