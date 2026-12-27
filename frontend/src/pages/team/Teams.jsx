@@ -55,6 +55,7 @@ const Teams = () => {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [retry, setRetry] = useState(0);
   const [pageIndex, setPageIndex] = useState(1);
   const [pageCount, setPageCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -153,7 +154,7 @@ const Teams = () => {
 
     fetchTeams();
     return () => controller.abort();
-  }, [contest_id, pageIndex, pageSize, searchQuery]);
+  }, [contest_id, pageIndex, pageSize, searchQuery, retry]);
   const handleCreateTeam = async (form) => {
     try {
       const resp = await teamAPI.createTeam({
@@ -204,6 +205,7 @@ const Teams = () => {
   };
 
   const handleSearch = () => {
+    if (error) setRetry((n) => n + 1);
     setSearchQuery(searchInput);
     setPageIndex(1);
   };
