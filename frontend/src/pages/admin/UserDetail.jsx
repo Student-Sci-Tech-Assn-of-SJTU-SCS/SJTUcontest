@@ -69,6 +69,16 @@ const UserDetail = () => {
     return dayjs(dateString).format("YYYY-MM-DD HH:mm:ss");
   };
 
+  const getRecruitmentChip = (team) => {
+    if (team.existing_members >= team.expected_members) {
+      return <Chip label="已满员" size="small" />;
+    }
+    if (!dayjs(team.recruitment_deadline).isAfter(dayjs())) {
+      return <Chip label="招募已截止" size="small" />;
+    }
+    return <Chip label="正在招募" color="success" size="small" />;
+  };
+
   const getStatusChip = (isActive, isStaff) => {
     if (isStaff) {
       return <Chip label="管理员" color="primary" icon={<AdminIcon />} />;
@@ -280,13 +290,9 @@ const UserDetail = () => {
                           {team.introduction || "暂无介绍"}
                         </Typography>
                         <Box display="flex" gap={1} flexWrap="wrap">
+                          {getRecruitmentChip(team)}
                           <Chip
-                            label={team.is_active ? "活跃" : "非活跃"}
-                            color={team.is_active ? "success" : "default"}
-                            size="small"
-                          />
-                          <Chip
-                            label={`${team.team_users?.length || 0} 成员`}
+                            label={`${team.existing_members} / ${team.expected_members} 人`}
                             color="info"
                             size="small"
                           />
