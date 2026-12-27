@@ -16,7 +16,7 @@ User = get_user_model()
 # Test Content:
 #
 # 1. Register API (/api/users/register/)
-#    - Test successful user registration.
+#    - Test user creation by an admin and rejection of non-admin requests.
 #    - Test registration with a duplicate username.
 #    - Test registration with invalid data.
 #
@@ -103,12 +103,25 @@ class UserAPITestCase(TestCase):
         return RefreshToken.for_user(user)
 
     # 1. Test Register API
-    def test_register_success(self):
-        """测试成功注册 (Test successful registration)"""
+    def test_register_requires_admin(self):
         url = reverse("register")
         data = {
             "username": "newuser",
-            "password": "newpassword123",
+            "password": "NewPassword123!",
+            "email": "new@test.com",
+        }
+        self.assertEqual(self.client.post(url, data, format="json").status_code, 401)
+        self.client.force_authenticate(user=self.user1)
+        self.assertEqual(self.client.post(url, data, format="json").status_code, 403)
+        self.assertFalse(User.objects.filter(username="newuser").exists())
+
+    def test_register_success(self):
+        """测试成功注册 (Test successful registration)"""
+        self.client.force_authenticate(user=self.admin_user)
+        url = reverse("register")
+        data = {
+            "username": "newuser",
+            "password": "NewPassword123!",
             "email": "new@test.com",
         }
         response = self.client.post(url, data, format="json")
@@ -118,16 +131,17 @@ class UserAPITestCase(TestCase):
 
     def test_register_duplicate_username(self):
         """测试重复用户名注册 (Test registration with duplicate username)"""
+        self.client.force_authenticate(user=self.admin_user)
         url = reverse("register")
         data = {
             "username": "testuser1",  # Existing username
-            "password": "newpassword123",
+            "password": "NewPassword123!",
             "email": "new@test.com",
         }
         response = self.client.post(url, data, format="json")
-        self.assertEqual(
-            response.status_code, 400
-        )  # Assuming serializer validation catches this
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("用户名已存在", response.json()["data"]["username"][0])
+        self.assertEqual(User.objects.filter(username="testuser1").count(), 1)
 
     # 2. Test Login & Logout API
     def test_login_and_logout_success(self):
@@ -254,7 +268,7 @@ class UserAPITestCase(TestCase):
         # Ensure the user is active before being forbidden
         self.assertTrue(User.objects.get(id=self.user1.id).is_active)
 
-        url = reverse("forbid_user", args=[self.user1.id])
+        url = reverse("forbid_user_by_id", args=[self.user1.id])
         response = self.client.post(url)
 
         self.assertEqual(response.status_code, 200)
@@ -271,7 +285,7 @@ class UserAPITestCase(TestCase):
         refresh = self._get_user_tokens(self.admin_user)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
 
-        url = reverse("forbid_user", args=[self.user1.id])
+        url = reverse("forbid_user_by_id", args=[self.user1.id])
         response = self.client.post(url)
 
         # Expecting 403 Forbidden as only superusers can access this
@@ -282,7 +296,7 @@ class UserAPITestCase(TestCase):
         refresh = self._get_user_tokens(self.user1)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
 
-        url = reverse("forbid_user", args=[self.user2.id])
+        url = reverse("forbid_user_by_id", args=[self.user2.id])
         response = self.client.post(url)
         self.assertEqual(response.status_code, 403)
 
@@ -291,7 +305,7 @@ class UserAPITestCase(TestCase):
         refresh = self._get_user_tokens(self.superuser)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
 
-        url = reverse("forbid_user", args=[self.superuser.id])
+        url = reverse("forbid_user_by_id", args=[self.superuser.id])
         response = self.client.post(url)
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["message"], "You cannot ban yourself.")
@@ -306,7 +320,7 @@ class UserAPITestCase(TestCase):
         refresh = self._get_user_tokens(self.superuser)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
 
-        url = reverse("forbid_user", args=[another_superuser.id])
+        url = reverse("forbid_user_by_id", args=[another_superuser.id])
         response = self.client.post(url)
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
@@ -319,7 +333,7 @@ class UserAPITestCase(TestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
 
         non_existent_uuid = uuid.uuid4()
-        url = reverse("forbid_user", args=[non_existent_uuid])
+        url = reverse("forbid_user_by_id", args=[non_existent_uuid])
         response = self.client.post(url)
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()["message"], "User not found")
