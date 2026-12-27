@@ -61,17 +61,23 @@ const AdminPanel = () => {
   ];
 
   return (
-    <Box sx={{ display: "flex", minHeight: "100vh" }}>
+    <Box
+      sx={{
+        display: "flex",
+        flexDirection: { xs: "column", sm: "row" },
+        minHeight: "100vh",
+      }}
+    >
       <CssBaseline />
 
       {/* 侧边导航栏 */}
       <Drawer
         variant="permanent"
         sx={{
-          width: drawerWidth,
+          width: { xs: "100%", sm: drawerWidth },
           flexShrink: 0,
           "& .MuiDrawer-paper": {
-            width: drawerWidth,
+            width: "100%",
             boxSizing: "border-box",
             position: "relative",
             height: "100%",
@@ -93,7 +99,13 @@ const AdminPanel = () => {
 
         <Divider />
 
-        <List sx={{ pt: 1 }}>
+        <List
+          sx={{
+            pt: 1,
+            display: "grid",
+            gridTemplateColumns: { xs: "repeat(2, 1fr)", sm: "1fr" },
+          }}
+        >
           {menuItems.map((item) => (
             <ListItem key={item.text} disablePadding sx={{ mb: 0.5 }}>
               <ListItemButton
@@ -101,6 +113,7 @@ const AdminPanel = () => {
                 onClick={() => navigate(item.path)}
                 sx={{
                   mx: 1,
+                  px: { xs: 1, sm: 2 },
                   borderRadius: 1,
                   "&.Mui-selected": {
                     backgroundColor: "primary.main",
@@ -119,7 +132,7 @@ const AdminPanel = () => {
               >
                 <ListItemIcon
                   sx={{
-                    minWidth: 40,
+                    minWidth: { xs: 32, sm: 40 },
                     color:
                       location.pathname === item.path ? "white" : "inherit",
                   }}
@@ -138,6 +151,7 @@ const AdminPanel = () => {
         component="main"
         sx={{
           flexGrow: 1,
+          minWidth: 0,
           backgroundColor: "#fafafa",
           minHeight: "100vh",
         }}

@@ -222,7 +222,7 @@ const ContestRegistrationDetail = () => {
   return (
     <Box
       sx={{
-        px: 5,
+        px: { xs: 0, md: 5 },
         py: 5,
         transition: "width 0.5s ease",
       }}
@@ -350,6 +350,8 @@ const ContestRegistrationDetail = () => {
           <Stack
             direction={{ xs: "column", md: "row" }}
             spacing={1.5}
+            useFlexGap
+            flexWrap="wrap"
             alignItems={{ xs: "stretch", md: "center" }}
           >
             <TextField

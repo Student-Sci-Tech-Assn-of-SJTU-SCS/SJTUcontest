@@ -69,6 +69,16 @@ const UserDetail = () => {
     return dayjs(dateString).format("YYYY-MM-DD HH:mm:ss");
   };
 
+  const getRecruitmentChip = (team) => {
+    if (team.existing_members >= team.expected_members) {
+      return <Chip label="已满员" size="small" />;
+    }
+    if (!dayjs(team.recruitment_deadline).isAfter(dayjs())) {
+      return <Chip label="招募已截止" size="small" />;
+    }
+    return <Chip label="正在招募" color="success" size="small" />;
+  };
+
   const getStatusChip = (isActive, isStaff) => {
     if (isStaff) {
       return <Chip label="管理员" color="primary" icon={<AdminIcon />} />;
@@ -133,7 +143,7 @@ const UserDetail = () => {
         </Button>
       </Box>
 
-      <Grid container spacing={3}>
+      <Grid container spacing={3} sx={{ overflowWrap: "anywhere" }}>
         {/* 基本信息卡片 */}
         <Grid size={{ xs: 12, md: 6 }}>
           <Card>
@@ -228,7 +238,7 @@ const UserDetail = () => {
                   参赛经历
                 </Typography>
                 <Paper variant="outlined" sx={{ p: 2, minHeight: 80 }}>
-                  <Typography variant="body2">
+                  <Typography variant="body2" sx={{ whiteSpace: "pre-line" }}>
                     {userInfo.experience || "暂无参赛经历"}
                   </Typography>
                 </Paper>
@@ -243,7 +253,7 @@ const UserDetail = () => {
                   特长
                 </Typography>
                 <Paper variant="outlined" sx={{ p: 2, minHeight: 80 }}>
-                  <Typography variant="body2">
+                  <Typography variant="body2" sx={{ whiteSpace: "pre-line" }}>
                     {userInfo.advantage || "暂无特长信息"}
                   </Typography>
                 </Paper>
@@ -267,7 +277,7 @@ const UserDetail = () => {
               {userInfo.teams && userInfo.teams.length > 0 ? (
                 <Grid container spacing={2}>
                   {userInfo.teams.map((team) => (
-                    <Grid size={{ xs: 12, sm: 6, md: 4 }} key={team.id}>
+                    <Grid size={{ xs: 12, md: 6, lg: 4 }} key={team.id}>
                       <Paper variant="outlined" sx={{ p: 2 }}>
                         <Typography variant="subtitle1" fontWeight="bold">
                           {team.name}
@@ -275,18 +285,14 @@ const UserDetail = () => {
                         <Typography
                           variant="body2"
                           color="text.secondary"
-                          sx={{ mb: 1 }}
+                          sx={{ mb: 1, whiteSpace: "pre-line" }}
                         >
                           {team.introduction || "暂无介绍"}
                         </Typography>
                         <Box display="flex" gap={1} flexWrap="wrap">
+                          {getRecruitmentChip(team)}
                           <Chip
-                            label={team.is_active ? "活跃" : "非活跃"}
-                            color={team.is_active ? "success" : "default"}
-                            size="small"
-                          />
-                          <Chip
-                            label={`${team.team_users?.length || 0} 成员`}
+                            label={`${team.existing_members} / ${team.expected_members} 人`}
                             color="info"
                             size="small"
                           />
